@@ -41,7 +41,7 @@ Import and configure both Home Assistant blueprints from the [setup guide](docs/
 
 ```sh
 uv venv && . .venv/bin/activate
-pip install -e '.[dev]'
+uv pip install -e '.[dev]'   # uv venv adds no pip of its own
 pytest
 ruff check .
 ```
