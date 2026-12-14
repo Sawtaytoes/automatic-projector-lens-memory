@@ -83,6 +83,8 @@ Mount the JSON file at the path in `ASPECT_RATIOS_JSON_PATH`. The Compose exampl
 
 Plex supplies the media file path for a rating key. That path must match the database key.
 
+The service checks the file's modification time on each lookup and reads it again when it changes, so new entries from your scanner apply without a restart. Mount the folder that holds the file, as the Compose example does, not the file alone. A scanner that replaces the file with a new one is not visible through a single-file bind mount. If a new version cannot be parsed, the service keeps the entries it last loaded.
+
 The blu-ray.com fallback can return no result or be rate-limited. The service then publishes `unknown` and does not send a projector command.
 
 ## Verify

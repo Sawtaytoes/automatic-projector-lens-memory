@@ -90,12 +90,16 @@ class MqttService:
     # --- work ----------------------------------------------------------------
     def _handle_event(self, event: PlaybackEvent, generation: int) -> None:
         resolution = self.resolver.resolve(event)
-        # A newer event arrived while we were resolving; drop this stale result.
+        # Check and publish under one lock. A newer event bumps the generation
+        # under the same lock, so it cannot slip in between the check and the
+        # publish, and an older result can never land after a newer one.
+        # paho's publish() only queues the packet; it does not wait on the
+        # network thread, so holding the lock here cannot deadlock _on_message.
         with self._lock:
             if generation != self._generation:
                 logger.info("Discarding stale resolution (gen %s < %s)", generation, self._generation)
                 return
-        self._publish_resolution(resolution)
+            self._publish_resolution(resolution)
 
     def _publish_resolution(self, resolution: Resolution) -> None:
         aspect_ratio = resolution.aspect_ratio or "unknown"

@@ -5,6 +5,8 @@ Changes from the original:
   * TLS verification is configurable (was hard-coded ``verify=False``).
   * A request timeout is enforced so a hung Plex never wedges the resolver.
   * Network/parse failures return ``None`` instead of raising.
+  * The token travels in the ``X-Plex-Token`` header, not the query string, so
+    it never appears in a URL that an exception message or a log line repeats.
 """
 
 from __future__ import annotations
@@ -40,6 +42,11 @@ class PlexClient:
     def enabled(self) -> bool:
         return bool(self.base_url and self.token)
 
+    def _redact(self, error: Exception) -> str:
+        """Return ``error`` as text with the token removed, as a second guard."""
+        text = str(error)
+        return text.replace(self.token, "<redacted>") if self.token else text
+
     def get_media_file_path(self, rating_key: str) -> str | None:
         """Return the file path of the first Part for ``rating_key`` or ``None``."""
         if not self.enabled or not rating_key:
@@ -49,19 +56,25 @@ class PlexClient:
         try:
             response = requests.get(
                 url,
-                params={"X-Plex-Token": self.token},
+                headers={"X-Plex-Token": self.token},
                 verify=self.verify_tls,
                 timeout=self.timeout,
             )
             response.raise_for_status()
         except requests.RequestException as error:
-            logger.warning("Plex request for rating_key=%s failed: %s", rating_key, error)
+            logger.warning(
+                "Plex request for rating_key=%s failed: %s", rating_key, self._redact(error)
+            )
             return None
 
         try:
             root = ElementTree.fromstring(response.text)
         except ElementTree.ParseError as error:
-            logger.warning("Plex returned unparseable XML for rating_key=%s: %s", rating_key, error)
+            logger.warning(
+                "Plex returned unparseable XML for rating_key=%s: %s",
+                rating_key,
+                self._redact(error),
+            )
             return None
 
         part = root.find(".//Part")
